@@ -1,5 +1,5 @@
 import json 
-import datetime
+from datetime import datetime
 
 """
 
@@ -20,35 +20,41 @@ for _ in range(num_of_rows):
 """
 
 def transform_data(element):
-
     try:
-        record = json.loads(element.replace("'","\""))
+        record = json.loads(element.replace("'", "\""))
 
-        #Data cleaning and validation
-        record['event_id']=record.get('event_id','')
-        record['event_type']=record.get('event_type','').lower()
-        record['status']=record.get('status','').upper()
+        # Cleaning and validation
+        record['event_id']   = record.get('event_id') or ''
+        record['event_type'] = (record.get('event_type') or '').lower()
+        record['status']     = (record.get('status') or '').upper()
 
-        #enriching the data
-        if record.get('price',0)>10000:
-            record['price_range']='High'
-        elif record.get('price',0)>100 and record.get('price',0)<=10000:
-            record['price_range']='Standard'
+        # Numeric fields with safe defaults
+        record['sku']      = float(record.get('sku') or 0)
+        record['quantity'] = float(record.get('quantity') or 0.0)
+        price              = float(record.get('price') or 0)
+        record['price']    = price
+
+        # Enrichment
+        if price > 10000:
+            record['price_range'] = 'High'
+        elif price > 100:
+            record['price_range'] = 'Standard'
         else:
-            record['price_range']='Low'
+            record['price_range'] = 'Low'
 
-        # Handling missing or invalid values with defaults
-        record['sku'] = record.get('sku', 0)
-        record['quantity'] = record.get('quantity', 0.0)
-        record['price'] = record.get('price', 0)
-        record['event_time'] = record.get('timestamp', '1970-01-01T00:00:00')  # Default to epoch if missing
-        record['year']=record.get('timestamp','1970-01-01T00:00:00').strftime('%Y')
-        record['month']=record.get('timestamp','1970-01-01T00:00:00').strftime('%m')
-        record['day']=record.get('timestamp','1970-01-01T00:00:00').strftime('%d')
-        record['yearmonth']=record.get('timestamp','1970-01-01T00:00:00').strftime('%Y%m')
+        # Timestamp: parse the string once, then derive everything from it
+        ts_raw = record.get('timestamp') or '1970-01-01 00:00:00'
+        ts=datetime.fromisoformat(ts_raw)
+              # handles '2026-12-10 11:21:03' and '2026-12-10T11:21:03'
+
+        record['timestamp'] = ts.strftime('%Y-%m-%d %H:%M:%S')
+        record['year']      = ts.strftime('%Y')
+        record['month']     = ts.strftime('%m')
+        record['day']       = ts.strftime('%d')
+        record['yearmonth'] = ts.strftime('%Y%m')
 
         return json.dumps(record)
 
     except Exception as e:
-        print(f"Failed to tranform the data :{e}")
-        raise 
+        print(f"Failed to transform the data: {e}")
+        raise
